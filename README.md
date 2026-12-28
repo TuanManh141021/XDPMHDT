@@ -50,7 +50,27 @@ XDPMHDT/
    - Bắt buộc có **≥ 1 Approval** từ thành viên khác + **CI xanh** mới được **Squash and merge**.
    - Các PR lõi (`Multi-tenant`, `InventoryTransactions`, `COGS`, `DB Locking`) nên có **2 người review**.
 
-## 5. Quy tắc kỹ thuật sống còn (đồng bộ `OISM-12`)
+## 5. Chạy thử local (Backend .NET 8 + PostgreSQL 16)
+1. Copy file cấu hình mẫu (đều đã nằm trong `.gitignore`, **không commit** mật khẩu thật):
+   ```cmd
+   copy .env.example .env
+   copy src\OISM.WebApi\appsettings.Development.json.example src\OISM.WebApi\appsettings.Development.json
+   ```
+2. Khởi chạy PostgreSQL 16 bằng Docker Compose:
+   ```cmd
+   docker compose --env-file .env -f docker/docker-compose.dev.yml up -d
+   ```
+3. Build và chạy Backend API:
+   ```cmd
+   dotnet restore OISM.sln
+   dotnet build OISM.sln
+   dotnet run --project src/OISM.WebApi/OISM.WebApi.csproj
+   ```
+   - Swagger UI: `https://localhost:<port>/swagger` (hoặc `http://localhost:<port>/swagger`)
+   - Health check: `/health`
+   - System ping: `/api/v1/system/ping`
+
+## 6. Quy tắc kỹ thuật sống còn (đồng bộ `OISM-12`)
 - **Không commit** file `.env`, password, JWT secret, connection string, `bin/`, `obj/`, `node_modules/`.
 - **Tenant Isolation:** `TenantId` chỉ lấy từ JWT claim, không nhận từ body/query; hạn chế `IgnoreQueryFilters()` và phải có review.
 - **Append-Only Ledger:** Tuyệt đối **không `UPDATE` / `DELETE`** bảng `InventoryTransactions`.

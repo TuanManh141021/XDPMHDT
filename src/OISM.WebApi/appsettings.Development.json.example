@@ -1,0 +1,19 @@
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=oism_dev;Username=oism_user;Password=CHANGE_ME_LOCAL_PASSWORD"
+  },
+  "Jwt": {
+    "Issuer": "OISM.WebApi",
+    "Audience": "OISM.Clients",
+    "Secret": "CHANGE_ME_MIN_32_CHARS_LOCAL_DEV_SECRET_KEY",
+    "AccessTokenMinutes": 60,
+    "RefreshTokenDays": 7
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Information",
+      "Microsoft.EntityFrameworkCore.Database.Command": "Information"
+    }
+  }
+}
