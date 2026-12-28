@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oism-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oism_db}
+      POSTGRES_USER: ${POSTGRES_USER:-oism_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oism_dev_password_change_me}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - oism_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oism_user} -d ${POSTGRES_DB:-oism_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - oism-net
+
+volumes:
+  oism_pgdata:
+
+networks:
+  oism-net:
+    driver: bridge
