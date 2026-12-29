@@ -5,6 +5,7 @@ using OISM.Application.Common.Interfaces;
 using OISM.Infrastructure.MultiTenancy;
 using OISM.Infrastructure.Persistence;
 using OISM.Infrastructure.Persistence.Interceptors;
+using OISM.Infrastructure.Security;
 
 namespace OISM.Infrastructure;
 
@@ -21,9 +22,14 @@ public static class DependencyInjection
                 "Connection string 'DefaultConnection' is not configured. Copy .env.example and appsettings.Development.json.example.");
         }
 
+        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<ITenantProvider, TenantProvider>();
         services.AddScoped<TenantSaveChangesInterceptor>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        // FR-AUTH-02: Password hashing (BCrypt) & JWT generation (60m access token)
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         {
