@@ -1,6 +1,7 @@
 using Microsoft.OpenApi.Models;
 using OISM.Application;
 using OISM.Infrastructure;
+using OISM.WebApi.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -84,6 +85,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// OISM-20 will add app.UseAuthentication(); immediately above TenantResolutionMiddleware
+app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");

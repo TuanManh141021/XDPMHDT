@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OISM.Application.Common.Interfaces;
+using OISM.Infrastructure.MultiTenancy;
 using OISM.Infrastructure.Persistence;
+using OISM.Infrastructure.Persistence.Interceptors;
 
 namespace OISM.Infrastructure;
 
@@ -11,16 +14,29 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "Connection string 'DefaultConnection' is not configured. Copy .env.example / appsettings.Development.json.example.");
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Connection string 'DefaultConnection' is not configured. Copy .env.example and appsettings.Development.json.example.");
+        }
 
-        services.AddDbContext<AppDbContext>(options =>
+        services.AddScoped<ITenantProvider, TenantProvider>();
+        services.AddScoped<TenantSaveChangesInterceptor>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+        {
+            var tenantInterceptor = serviceProvider.GetRequiredService<TenantSaveChangesInterceptor>();
+
             options.UseNpgsql(connectionString, npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "public");
-            }));
+            });
+
+            options.AddInterceptors(tenantInterceptor);
+        });
 
         return services;
     }
