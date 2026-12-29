@@ -11,7 +11,7 @@ namespace OISM.Infrastructure.Persistence;
 /// Primary EF Core DbContext for OISM (PostgreSQL 16, Shared DB + Shared Schema + TenantId).
 /// Automatically applies Global Query Filters to every entity implementing ITenantEntity (NFR-TENANT-01).
 /// </summary>
-public class AppDbContext : DbContext
+public class AppDbContext : DbContext, IApplicationDbContext
 {
     private readonly ITenantProvider _tenantProvider;
 

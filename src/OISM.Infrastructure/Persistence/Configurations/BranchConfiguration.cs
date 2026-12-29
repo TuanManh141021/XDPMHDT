@@ -28,6 +28,9 @@ public sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
         builder.Property(b => b.Address)
             .HasMaxLength(500);
 
+        builder.Property(b => b.Phone)
+            .HasMaxLength(32);
+
         builder.Property(b => b.IsWarehouse)
             .HasDefaultValue(false)
             .IsRequired();

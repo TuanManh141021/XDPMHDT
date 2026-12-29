@@ -8,6 +8,7 @@ public class Branch : BaseEntity, ITenantEntity
     public string Code { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
     public string? Address { get; private set; }
+    public string? Phone { get; private set; }
     public bool IsWarehouse { get; private set; }
     public bool IsActive { get; private set; } = true;
 
@@ -21,7 +22,8 @@ public class Branch : BaseEntity, ITenantEntity
         string name,
         string? address = null,
         bool isWarehouse = false,
-        Guid? createdBy = null)
+        Guid? createdBy = null,
+        string? phone = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Branch code is required.", nameof(code));
@@ -33,18 +35,20 @@ public class Branch : BaseEntity, ITenantEntity
         Code = code.Trim().ToUpperInvariant();
         Name = name.Trim();
         Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         IsWarehouse = isWarehouse;
         IsActive = true;
         CreatedBy = createdBy;
     }
 
-    public void Update(string name, string? address, bool isWarehouse)
+    public void Update(string name, string? address, bool isWarehouse, string? phone = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Branch name is required.", nameof(name));
 
         Name = name.Trim();
         Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         IsWarehouse = isWarehouse;
     }
 
