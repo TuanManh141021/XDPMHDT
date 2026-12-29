@@ -1,9 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using OISM.Application;
+using OISM.Application.Common.Constants;
 using OISM.Infrastructure;
 using OISM.Infrastructure.Security;
 using OISM.WebApi.Authorization;
@@ -16,22 +16,22 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// JWT Settings binding & validation (OISM-20 / FR-AUTH-02)
+// JWT Settings binding & validation thống nhất theo section "Jwt" (.env.example & appsettings.Development.json.example)
 var jwtSection = builder.Configuration.GetSection(JwtSettings.SectionName);
 var jwtSettings = jwtSection.Get<JwtSettings>()
     ?? throw new InvalidOperationException(
-        "Missing 'JwtSettings' configuration. Configure via dotnet user-secrets or appsettings.");
+        $"Missing '{JwtSettings.SectionName}' configuration. Configure via appsettings.Development.json, environment variables (Jwt__*), or dotnet user-secrets.");
 
-if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey) || jwtSettings.SecretKey.Length < 32)
+if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || jwtSettings.Secret.Length < 32)
 {
     throw new InvalidOperationException(
-        "JwtSettings:SecretKey must be at least 32 characters long.");
+        $"{JwtSettings.SectionName}:Secret must be at least 32 characters long.");
 }
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) || string.IsNullOrWhiteSpace(jwtSettings.Audience))
 {
     throw new InvalidOperationException(
-        "JwtSettings:Issuer and JwtSettings:Audience must be configured.");
+        $"{JwtSettings.SectionName}:Issuer and {JwtSettings.SectionName}:Audience must be configured.");
 }
 
 builder.Services.Configure<JwtSettings>(jwtSection);
@@ -40,7 +40,7 @@ builder.Services.Configure<JwtSettings>(jwtSection);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.MapInboundClaims = false; // Giữ nguyên tên claim "sub", "tenant_id", "role"
+        options.MapInboundClaims = false; // Giữ nguyên tên claim theo OismClaimTypes (TenantId, UserId, Role, BranchIds)
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -49,9 +49,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtSettings.Issuer,
             ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            NameClaimType = JwtRegisteredClaimNames.Sub,
-            RoleClaimType = "role",
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+            NameClaimType = OismClaimTypes.UserId,
+            RoleClaimType = OismClaimTypes.Role,
             ClockSkew = TimeSpan.Zero // Hết hạn chính xác sau 60 phút
         };
     });
@@ -65,8 +65,9 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(PolicyNames.AllAuthenticated, p => p.RequireAuthenticatedUser());
 });
 
-// API Controllers + RFC 7807 ProblemDetails error formatting (OISM-16)
+// API Controllers + Global Exception Handler (RFC 7807 ProblemDetails - OISM-16)
 builder.Services.AddControllers();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 // Basic health check endpoint (/health)
@@ -89,7 +90,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Swagger / OpenAPI with JWT Bearer definition ready for OISM-20
+// Swagger / OpenAPI with JWT Bearer definition
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {

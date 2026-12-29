@@ -17,7 +17,8 @@ public record RegisterTenantCommand(
     string? Phone = null,
     string DefaultBranchCode = "HQ",
     string? DefaultBranchAddress = null,
-    bool DefaultBranchIsWarehouse = false) : IRequest<RegisterTenantResponse>;
+    bool DefaultBranchIsWarehouse = false,
+    string? DefaultBranchPhone = null) : IRequest<RegisterTenantResponse>;
 
 public record RegisterTenantResponse(
     Guid TenantId,
@@ -31,17 +32,22 @@ public class RegisterTenantValidator : AbstractValidator<RegisterTenantCommand>
 {
     public RegisterTenantValidator()
     {
-        RuleFor(x => x.StoreName).NotEmpty().MaximumLength(150);
+        RuleFor(x => x.StoreName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.StoreCode).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.OwnerFullName).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.OwnerFullName).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(255);
         RuleFor(x => x.Phone)
             .Matches(@"^(0|\+84)[0-9]{9,10}$")
             .When(x => !string.IsNullOrWhiteSpace(x.Phone));
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
         RuleFor(x => x.DefaultBranchCode).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.DefaultBranchName).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.DefaultBranchAddress).MaximumLength(255).When(x => !string.IsNullOrWhiteSpace(x.DefaultBranchAddress));
+        RuleFor(x => x.DefaultBranchName).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.DefaultBranchAddress)
+            .MaximumLength(500)
+            .When(x => !string.IsNullOrWhiteSpace(x.DefaultBranchAddress));
+        RuleFor(x => x.DefaultBranchPhone)
+            .MaximumLength(32)
+            .When(x => !string.IsNullOrWhiteSpace(x.DefaultBranchPhone));
     }
 }
 
@@ -55,26 +61,33 @@ public class RegisterTenantCommandHandler(
         var normalizedStoreCode = req.StoreCode.Trim().ToUpperInvariant();
         var normalizedEmail = req.Email.Trim().ToLowerInvariant();
         var normalizedPhone = string.IsNullOrWhiteSpace(req.Phone) ? null : req.Phone.Trim();
+        var normalizedBranchPhone = string.IsNullOrWhiteSpace(req.DefaultBranchPhone)
+            ? normalizedPhone
+            : req.DefaultBranchPhone.Trim();
 
+        // Chỉ kiểm tra trùng StoreCode toàn hệ thống
         var tenantCodeExists = await db.Tenants
             .AnyAsync(t => t.Code == normalizedStoreCode, ct);
 
         if (tenantCodeExists)
             throw new InvalidOperationException("DUPLICATE_RESOURCE: Mã cửa hàng (StoreCode) đã tồn tại.");
 
-        // OISM-12 Review Note: IgnoreQueryFilters chỉ dùng cho luồng đăng ký chưa có JWT để chặn trùng Email/SĐT
-        var userExists = await db.Users.IgnoreQueryFilters()
-            .AnyAsync(u => u.Email == normalizedEmail || (normalizedPhone != null && u.Phone == normalizedPhone), ct);
-
-        if (userExists)
-            throw new InvalidOperationException("DUPLICATE_RESOURCE: Email hoặc số điện thoại đã tồn tại.");
-
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var tenant = new Tenant(req.StoreName, normalizedStoreCode);
 
-        // Thiết lập ngữ cảnh Tenant mới cho scoped ITenantProvider để TenantSaveChangesInterceptor cho phép lưu
+        // Thiết lập ngữ cảnh Tenant mới cho scoped ITenantProvider
         tenantProvider.SetTenant(tenant.Id);
+
+        // Email / Phone chỉ kiểm tra trùng trong phạm vi cùng Tenant
+        var duplicateUserInTenant = await db.Users
+            .AnyAsync(
+                u => u.TenantId == tenant.Id
+                     && (u.Email == normalizedEmail || (normalizedPhone != null && u.Phone == normalizedPhone)),
+                ct);
+
+        if (duplicateUserInTenant)
+            throw new InvalidOperationException("DUPLICATE_RESOURCE: Email hoặc số điện thoại đã tồn tại trong cửa hàng này.");
 
         var owner = new User(
             tenantId: tenant.Id,
@@ -91,7 +104,8 @@ public class RegisterTenantCommandHandler(
             name: req.DefaultBranchName,
             address: req.DefaultBranchAddress,
             isWarehouse: req.DefaultBranchIsWarehouse,
-            createdBy: owner.Id);
+            createdBy: owner.Id,
+            phone: normalizedBranchPhone);
 
         var ownerBranch = new UserBranch(
             tenantId: tenant.Id,

@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using OISM.Application.Common.Interfaces;
@@ -5,6 +6,15 @@ using OISM.Application.Common.Interfaces;
 namespace OISM.Application.Features.Auth.Commands;
 
 public record LogoutCommand(string RefreshToken, Guid UserId) : IRequest;
+
+public class LogoutValidator : AbstractValidator<LogoutCommand>
+{
+    public LogoutValidator()
+    {
+        RuleFor(x => x.RefreshToken).NotEmpty();
+        RuleFor(x => x.UserId).NotEmpty();
+    }
+}
 
 public class LogoutCommandHandler(
     IApplicationDbContext db,
@@ -14,7 +24,6 @@ public class LogoutCommandHandler(
     {
         var hash = jwtGenerator.HashRefreshToken(req.RefreshToken);
 
-        // Global Query Filter tự động cô lập theo TenantId từ JWT
         var token = await db.RefreshTokens
             .FirstOrDefaultAsync(x => x.TokenHash == hash && x.UserId == req.UserId, ct);
 

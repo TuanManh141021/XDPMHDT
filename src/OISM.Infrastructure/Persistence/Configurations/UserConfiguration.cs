@@ -46,6 +46,13 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(u => u.FailedLoginCount)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(u => u.LockoutEnd)
+            .HasColumnType("timestamptz");
+
         builder.Property(u => u.CreatedAt)
             .HasColumnType("timestamptz")
             .IsRequired();

@@ -11,6 +11,7 @@ public record BranchDto(
     string Code,
     string Name,
     string? Address,
+    string? Phone,
     bool IsWarehouse,
     bool IsActive);
 
@@ -19,13 +20,15 @@ public record CreateBranchCommand(
     string Name,
     string? Address,
     bool IsWarehouse = false,
-    Guid? CreatedBy = null) : IRequest<BranchDto>;
+    Guid? CreatedBy = null,
+    string? Phone = null) : IRequest<BranchDto>;
 
 public record UpdateBranchCommand(
     Guid Id,
     string Name,
     string? Address,
-    bool IsWarehouse) : IRequest<BranchDto>;
+    bool IsWarehouse,
+    string? Phone = null) : IRequest<BranchDto>;
 
 public record ToggleBranchVisibilityCommand(Guid Id, bool IsActive) : IRequest<BranchDto>;
 public record GetBranchesQuery(bool IncludeInactive = false) : IRequest<List<BranchDto>>;
@@ -35,8 +38,9 @@ public class CreateBranchValidator : AbstractValidator<CreateBranchCommand>
     public CreateBranchValidator()
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.Address).MaximumLength(255).When(x => !string.IsNullOrWhiteSpace(x.Address));
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Address).MaximumLength(500).When(x => !string.IsNullOrWhiteSpace(x.Address));
+        RuleFor(x => x.Phone).MaximumLength(32).When(x => !string.IsNullOrWhiteSpace(x.Phone));
     }
 }
 
@@ -45,8 +49,9 @@ public class UpdateBranchValidator : AbstractValidator<UpdateBranchCommand>
     public UpdateBranchValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.Address).MaximumLength(255).When(x => !string.IsNullOrWhiteSpace(x.Address));
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Address).MaximumLength(500).When(x => !string.IsNullOrWhiteSpace(x.Address));
+        RuleFor(x => x.Phone).MaximumLength(32).When(x => !string.IsNullOrWhiteSpace(x.Phone));
     }
 }
 
@@ -80,7 +85,8 @@ public class BranchHandlers(
             name: normalizedName,
             address: req.Address,
             isWarehouse: req.IsWarehouse,
-            createdBy: req.CreatedBy);
+            createdBy: req.CreatedBy,
+            phone: req.Phone);
 
         db.Branches.Add(branch);
         await db.SaveChangesAsync(ct);
@@ -89,7 +95,6 @@ public class BranchHandlers(
 
     public async Task<BranchDto> Handle(UpdateBranchCommand req, CancellationToken ct)
     {
-        // Global Query Filter tự động chặn truy cập chéo Branch của Tenant khác -> trả null -> 404
         var branch = await db.Branches.FirstOrDefaultAsync(b => b.Id == req.Id, ct)
             ?? throw new KeyNotFoundException("RESOURCE_NOT_FOUND");
 
@@ -100,7 +105,7 @@ public class BranchHandlers(
         if (nameExists)
             throw new InvalidOperationException("DUPLICATE_RESOURCE: Tên chi nhánh đã tồn tại.");
 
-        branch.Update(normalizedName, req.Address, req.IsWarehouse);
+        branch.Update(normalizedName, req.Address, req.IsWarehouse, req.Phone);
         await db.SaveChangesAsync(ct);
         return ToDto(branch);
     }
@@ -130,10 +135,10 @@ public class BranchHandlers(
 
         return await query
             .OrderBy(b => b.Code)
-            .Select(b => new BranchDto(b.Id, b.Code, b.Name, b.Address, b.IsWarehouse, b.IsActive))
+            .Select(b => new BranchDto(b.Id, b.Code, b.Name, b.Address, b.Phone, b.IsWarehouse, b.IsActive))
             .ToListAsync(ct);
     }
 
     private static BranchDto ToDto(Branch b) =>
-        new(b.Id, b.Code, b.Name, b.Address, b.IsWarehouse, b.IsActive);
+        new(b.Id, b.Code, b.Name, b.Address, b.Phone, b.IsWarehouse, b.IsActive);
 }
