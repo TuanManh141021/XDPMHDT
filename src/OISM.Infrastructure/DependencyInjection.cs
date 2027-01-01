@@ -7,6 +7,9 @@ using OISM.Infrastructure.Persistence;
 using OISM.Infrastructure.Persistence.Interceptors;
 using OISM.Infrastructure.Security;
 
+using OISM.Application.Inventory.Interfaces;
+using OISM.Infrastructure.Persistence.Repositories;
+
 namespace OISM.Infrastructure;
 
 public static class DependencyInjection
@@ -25,6 +28,10 @@ public static class DependencyInjection
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<ITenantProvider, TenantProvider>();
         services.AddScoped<TenantSaveChangesInterceptor>();
+        services.AddScoped<AppendOnlyLedgerInterceptor>();
+        services.AddScoped<IInventoryLedgerRepository, InventoryLedgerRepository>();
+        services.AddScoped<IInventoryBalanceRepository, InventoryBalanceRepository>();
+        services.AddScoped<IUserBranchScopeReader, UserBranchScopeReader>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         // FR-AUTH-02: Password hashing (BCrypt) & JWT generation (60m access token)
@@ -41,7 +48,7 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "public");
             });
 
-            options.AddInterceptors(tenantInterceptor);
+            options.AddInterceptors(tenantInterceptor, serviceProvider.GetRequiredService<AppendOnlyLedgerInterceptor>());
         });
 
         return services;
