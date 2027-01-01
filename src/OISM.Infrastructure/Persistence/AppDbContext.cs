@@ -5,6 +5,8 @@ using OISM.Domain.Auth;
 using OISM.Domain.Common;
 using OISM.Domain.Tenants;
 
+using OISM.Domain.Inventory;
+
 namespace OISM.Infrastructure.Persistence;
 
 /// <summary>
@@ -27,6 +29,8 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+    public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
