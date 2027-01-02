@@ -57,7 +57,9 @@ public class UpdateBranchValidator : AbstractValidator<UpdateBranchCommand>
 
 public class BranchHandlers(
     IApplicationDbContext db,
-    ITenantProvider tenantProvider)
+    ITenantProvider tenantProvider,
+    IUnitOfWork unitOfWork,
+    IInventoryBalanceInitializer inventoryBalanceInitializer)
     : IRequestHandler<CreateBranchCommand, BranchDto>,
       IRequestHandler<UpdateBranchCommand, BranchDto>,
       IRequestHandler<ToggleBranchVisibilityCommand, BranchDto>,
@@ -88,8 +90,34 @@ public class BranchHandlers(
             createdBy: req.CreatedBy,
             phone: req.Phone);
 
-        db.Branches.Add(branch);
-        await db.SaveChangesAsync(ct);
+        await unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            db.Branches.Add(branch);
+            await unitOfWork.SaveChangesAsync(ct);
+
+            var existingSkuIds = await db.ProductVariants
+                .AsNoTracking()
+                .Select(v => v.Id)
+                .ToListAsync(ct);
+
+            if (existingSkuIds.Count > 0)
+            {
+                await inventoryBalanceInitializer.EnsureZeroBalancesAsync(
+                    tenantProvider.TenantId,
+                    new[] { branch.Id },
+                    existingSkuIds,
+                    ct);
+            }
+
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
+
         return ToDto(branch);
     }
 

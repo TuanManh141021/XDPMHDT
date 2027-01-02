@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OISM.Application.Common.Interfaces;
+using OISM.Infrastructure.Catalog;
 using OISM.Infrastructure.MultiTenancy;
 using OISM.Infrastructure.Persistence;
 using OISM.Infrastructure.Persistence.Interceptors;
@@ -30,6 +31,10 @@ public static class DependencyInjection
         // FR-AUTH-02: Password hashing (BCrypt) & JWT generation (60m access token)
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        // FR-PROD-04 & BE-05 sync: Barcode generation & zero-balance initialization
+        services.AddSingleton<IBarcodeGenerator, BarcodeGenerator>();
+        services.AddScoped<IInventoryBalanceInitializer, InventoryBalanceInitializer>();
 
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         {
